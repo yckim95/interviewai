@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 면접 시스템</title>
+    <link rel="stylesheet" href="/assets/css/landing.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Three.js 및 Ready Player Me SDK 추가 -->
+    <script async src="https://unpkg.com/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+            "@readyplayerme/visage": "https://unpkg.com/@readyplayerme/visage@4.0.0/dist/visage.js"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>대성 AI 면접 시스템</h1>
+            <p class="subtitle">실시간 AI 면접으로 편리하게 면접을 진행해보세요</p>
+        </header>
+
+        <main class="main">
+            <!-- 아바타 섹션 -->
+            <section class="avatar-section">
+                <div class="avatar-container">
+                    <canvas id="avatar-canvas"></canvas>
+                </div>
+                <div class="avatar-message">
+                    <p>안녕하세요! 저는 AI 면접관입니다.</p>
+                    <p>면접을 시작하기 전에 몇 가지 안내사항을 말씀드리겠습니다.</p>
+                </div>
+            </section>
+
+            <!-- 면접 안내 섹션 -->
+            <section class="guide-section">
+                <h2>면접 안내사항</h2>
+                <div class="guide-content">
+                    <div class="guide-item">
+                        <div class="guide-icon">📝</div>
+                        <h3>면접 진행 방법</h3>
+                        <ul>
+                            <li>AI 면접관과 실시간 음성 대화로 진행</li>
+                            <li>총 4개의 질문 (공통 3개, 개별 1개)</li>
+                            <li>질문당 90초의 답변 시간 제공</li>
+                            <li>답변 시간 초과 시 자연스러운 마무리 유도</li>
+                        </ul>
+                    </div>
+                    <div class="guide-item">
+                        <div class="guide-icon">⏱️</div>
+                        <h3>소요 시간</h3>
+                        <ul>
+                            <li>전체 면접 시간: 약 15-20분</li>
+                            <li>답변 준비 시간: 질문당 최대 30초</li>
+                            <li>답변 시간: 질문당 90초</li>
+                            <li>중간 휴식: 필요시 제공</li>
+                        </ul>
+                    </div>
+                    <div class="guide-item">
+                        <div class="guide-icon">🎥</div>
+                        <h3>영상/음성 녹화</h3>
+                        <ul>
+                            <li>웹캠을 통한 영상 녹화 (720p)</li>
+                            <li>마이크를 통한 음성 녹화</li>
+                            <li>녹화 내용은 평가 목적으로만 사용</li>
+                            <li>데이터는 안전하게 암호화되어 저장</li>
+                        </ul>
+                    </div>
+                    <div class="guide-item">
+                        <div class="guide-icon">💡</div>
+                        <h3>유의사항</h3>
+                        <ul>
+                            <li>밝은 조명과 조용한 환경 권장</li>
+                            <li>안정적인 인터넷 연결 필요</li>
+                            <li>면접 시작 전 장비 테스트 필수</li>
+                            <li>Chrome 브라우저 사용 권장</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 동의 체크박스 섹션 -->
+            <section class="consent-section">
+                <h2>면접 진행 동의</h2>
+                <div class="consent-wrapper">
+                    <div class="consent-items">
+                        <div class="consent-group">
+                            <label class="consent-item">
+                                <div class="checkbox-wrapper">
+                                    <input type="checkbox" id="consent-recording">
+                                    <span class="checkbox-custom">
+                                        <svg viewBox="0 0 24 24">
+                                            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                                <div class="consent-content">
+                                    <span class="consent-title">면접 과정 녹화 동의</span>
+                                    <span class="consent-description">면접 진행 중 영상과 음성이 녹화되며, 이는 면접 평가 목적으로만 사용됩니다.</span>
+                                </div>
+                                <button type="button" class="consent-detail-btn" data-consent="recording">
+                                    <svg viewBox="0 0 24 24">
+                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                                    </svg>
+                                </button>
+                            </label>
+                            <div class="consent-detail" id="recording-detail">
+                                <p>• 녹화되는 정보: 웹캠 영상, 마이크 음성</p>
+                                <p>• 녹화 품질: 720p 해상도, 고품질 오디오</p>
+                                <p>• 저장 방식: 암호화 처리 후 보안 서버에 저장</p>
+                                <p>• 보관 기간: 면접 종료 후 30일</p>
+                            </div>
+                        </div>
+
+                        <div class="consent-group">
+                            <label class="consent-item">
+                                <div class="checkbox-wrapper">
+                                    <input type="checkbox" id="consent-privacy">
+                                    <span class="checkbox-custom">
+                                        <svg viewBox="0 0 24 24">
+                                            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                                <div class="consent-content">
+                                    <span class="consent-title">개인정보 수집 및 이용 동의</span>
+                                    <span class="consent-description">면접 진행을 위해 필요한 개인정보를 수집 및 이용합니다.</span>
+                                </div>
+                                <button type="button" class="consent-detail-btn" data-consent="privacy">
+                                    <svg viewBox="0 0 24 24">
+                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                                    </svg>
+                                </button>
+                            </label>
+                            <div class="consent-detail" id="privacy-detail">
+                                <p>• 수집 항목: 이름, 이메일, 면접 영상/음성</p>
+                                <p>• 수집 목적: 면접 진행 및 평가</p>
+                                <p>• 보관 기간: 면접 종료 후 30일</p>
+                                <p>• 이용 범위: 면접 평가 및 피드백 제공</p>
+                            </div>
+                        </div>
+
+                        <div class="consent-group">
+                            <label class="consent-item">
+                                <div class="checkbox-wrapper">
+                                    <input type="checkbox" id="consent-terms">
+                                    <span class="checkbox-custom">
+                                        <svg viewBox="0 0 24 24">
+                                            <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>
+                                        </svg>
+                                    </span>
+                                </div>
+                                <div class="consent-content">
+                                    <span class="consent-title">면접 진행 약관 동의</span>
+                                    <span class="consent-description">AI 면접 시스템 이용을 위한 이용약관에 동의합니다.</span>
+                                </div>
+                                <button type="button" class="consent-detail-btn" data-consent="terms">
+                                    <svg viewBox="0 0 24 24">
+                                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+                                    </svg>
+                                </button>
+                            </label>
+                            <div class="consent-detail" id="terms-detail">
+                                <p>• 면접 규정 준수</p>
+                                <p>• 부정행위 금지</p>
+                                <p>• 시스템 오남용 금지</p>
+                                <p>• 면접 결과 활용 동의</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="consent-notice">
+                        <p>※ 모든 항목에 동의해야 면접이 진행됩니다.</p>
+                        <p>※ 상세 내용은 각 항목의 정보 버튼을 클릭하여 확인하실 수 있습니다.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 장비 테스트 섹션 -->
+            <section class="device-test-section">
+                <h2>장비 테스트</h2>
+                <div class="device-test-items">
+                    <div class="device-test-item" id="mic-test">
+                        <div class="test-header">
+                            <div class="test-icon">🎤</div>
+                            <h3>마이크 테스트</h3>
+                        </div>
+                        <div class="test-content">
+                            <div class="test-status">
+                                <span class="status-icon">⚪</span>
+                                <span class="status-text">테스트 대기중...</span>
+                            </div>
+                            <div class="test-visualization">
+                                <div class="mic-level-container">
+                                    <div class="mic-level-bar"></div>
+                                </div>
+                            </div>
+                            <button class="test-button" data-device="mic">
+                                <span class="button-icon">▶</span>
+                                <span class="button-text">테스트 시작</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="device-test-item" id="webcam-test">
+                        <div class="test-header">
+                            <div class="test-icon">📹</div>
+                            <h3>웹캠 테스트</h3>
+                        </div>
+                        <div class="test-content">
+                            <div class="test-status">
+                                <span class="status-icon">⚪</span>
+                                <span class="status-text">테스트 대기중...</span>
+                            </div>
+                            <div class="test-visualization">
+                                <video id="webcam-preview" autoplay playsinline muted></video>
+                                <div class="webcam-overlay">
+                                    <div class="webcam-guide">
+                                        <div class="guide-box"></div>
+                                        <p>얼굴이 프레임 안에 들어오도록 조정해주세요</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="test-button" data-device="webcam">
+                                <span class="button-icon">▶</span>
+                                <span class="button-text">테스트 시작</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="device-test-item" id="network-test">
+                        <div class="test-header">
+                            <div class="test-icon">🌐</div>
+                            <h3>네트워크 테스트</h3>
+                        </div>
+                        <div class="test-content">
+                            <div class="test-status">
+                                <span class="status-icon">⚪</span>
+                                <span class="status-text">테스트 대기중...</span>
+                            </div>
+                            <div class="test-visualization">
+                                <div class="network-stats">
+                                    <div class="stat-item">
+                                        <span class="stat-label">지연 시간</span>
+                                        <span class="stat-value" id="network-latency">-</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">대역폭</span>
+                                        <span class="stat-value" id="network-bandwidth">-</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="test-button" data-device="network">
+                                <span class="button-icon">▶</span>
+                                <span class="button-text">테스트 시작</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="device-test-notice">
+                    <p>※ 모든 장비 테스트를 완료해야 면접을 시작할 수 있습니다.</p>
+                    <p>※ 테스트 중 문제가 발생하면 브라우저 설정에서 권한을 확인해주세요.</p>
+                </div>
+            </section>
+
+            <!-- 시작 버튼 -->
+            <section class="start-section">
+                <div class="start-wrapper">
+                    <div class="requirements-check">
+                        <div class="check-item">
+                            <span class="check-icon" id="consent-check-icon">⚪</span>
+                            <span class="check-text">모든 동의 항목 체크</span>
+                        </div>
+                        <div class="check-item">
+                            <span class="check-icon" id="device-check-icon">⚪</span>
+                            <span class="check-text">장비 테스트 완료</span>
+                        </div>
+                    </div>
+                    <button id="start-interview" class="start-button" disabled>
+                        <span class="button-text">면접 시작하기</span>
+                        <span class="button-icon">→</span>
+                    </button>
+                    <p class="start-notice">위 요구사항을 모두 충족하면 면접을 시작할 수 있습니다.</p>
+                </div>
+            </section>
+            
+            <!-- 페이지 전환 오버레이 -->
+            <div class="page-transition-overlay">
+                <div class="transition-content">
+                    <div class="loading-spinner"></div>
+                    <p class="transition-text">면접 준비 중...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+    <script src="/assets/js/landing.js" type="module"></script>
+</body>
+</html>

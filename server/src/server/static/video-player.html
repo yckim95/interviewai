@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Interview Video Player</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #f0f0f0;
+            font-family: Arial, sans-serif;
+        }
+        .video-container {
+            max-width: 800px;
+            width: 100%;
+            margin: 20px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        video {
+            width: 100%;
+            border-radius: 8px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>인터뷰 비디오 플레이어</h1>
+    <div class="video-container">
+        <video controls>
+            <source src="/video/109dee72-dc3f-4ad1-b21a-eb85c143aad9" type="video/webm">
+            브라우저가 비디오 재생을 지원하지 않습니다.
+        </video>
+    </div>
+</body>
+</html> 
