@@ -277,7 +277,6 @@
                 <div id="question-display">
                     <div class="question-header">
                         <p id="question-text">면접 시작 버튼을 누르면 AI 면접관의 질문이 이곳에 표시됩니다.</p>
-                        <div id="answer-timer" style="display: none;">1:30</div>
                     </div>
                 </div>
 
@@ -488,7 +487,6 @@
                 try {
                     const loader = new GLTFLoader();
                     // 사용자가 제공한 새로운 URL로 변경
-                    //const avatarUrl = 'https://models.readyplayer.me/68759e65101582e6f2d9a072.glb';
                     const avatarUrl = 'https://models.readyplayer.me/68773fd44e9591b0e2f59052.glb';
 
                     const gltf = await loader.loadAsync(avatarUrl);

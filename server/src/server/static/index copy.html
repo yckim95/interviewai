@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 면접 시스템</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <!-- Three.js 및 Ready Player Me SDK 추가 -->
+    <script async src="https://unpkg.com/es-module-shims/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+            "@readyplayerme/visage": "https://unpkg.com/@readyplayerme/visage@4.0.0/dist/visage.js"
+        }
+    }
+    </script>
+    <style>
+        :root {
+            --bg-color: #0a0a1a;
+            --primary-color: #9333ea; /* Purple */
+            --secondary-color: #38bdf8; /* Light Blue */
+            --text-color: #e2e8f0;
+            --border-color: rgba(147, 51, 234, 0.3);
+            --glow-color: rgba(147, 51, 234, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .background-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(var(--border-color) 1px, transparent 1px),
+                linear-gradient(to right, var(--border-color) 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.2;
+            z-index: -1;
+        }
+        
+        header {
+            text-align: center;
+            padding: 15px; /* 패딩 조정 */
+            font-size: 1.4em; /* 폰트 크기 조정 */
+            font-weight: 600;
+            color: var(--primary-color);
+            text-shadow: 0 0 10px var(--glow-color);
+            flex-shrink: 0;
+        }
+
+        .container {
+            flex-grow: 1;
+            max-width: 1600px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 0 20px;
+            display: flex;
+            padding-bottom: 90px; /* 컨트롤 패널 높이만큼 여백 추가 */
+            overflow-y: auto; /* 내용이 길어지면 스크롤 생성 */
+            min-height: 0; /* flex 자식 요소의 넘침 방지 */
+        }
+        
+        .interview-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            width: 100%;
+        }
+
+        .video-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            min-height: 0; /* 추가: flex 아이템이 수축할 수 있도록 허용 */
+            height: 100%;
+        }
+
+        .video-title {
+            text-align: center;
+            font-weight: 400;
+            font-size: 1.1em;
+            color: var(--secondary-color);
+            text-shadow: 0 0 5px rgba(56, 189, 248, 0.5);
+        }
+
+        .video-wrapper {
+            position: relative;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: 0 0 20px var(--glow-color), inset 0 0 15px rgba(147, 51, 234, 0.2);
+            padding: 8px;
+            background: rgba(0,0,0,0.3);
+            flex-grow: 1; /* 추가: 남는 공간을 모두 차지하도록 */
+            min-height: 0; /* 추가: flex 아이템이 수축할 수 있도록 허용 */
+        }
+        
+        .video-container, .avatar-container {
+            position: relative;
+            width: 100%;
+            height: 100%; /* 수정: 고정 비율 대신 부모 높이에 맞춤 */
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        #videoPreview, #avatar-canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        /* 질문 표시 스타일 추가 */
+        #question-display {
+            background: rgba(10, 10, 26, 0.5);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 100px;
+            display: flex;
+            justify-content: flex-start; /* 수정: 왼쪽 정렬 */
+            align-items: center;
+            text-align: left; /* 수정: 왼쪽 정렬 */
+            transition: all 0.3s ease;
+            box-shadow: 0 0 10px rgba(147, 51, 234, 0.2);
+            flex-shrink: 0; /* 추가: 크기가 줄어들지 않도록 방지 */
+        }
+
+        #question-text {
+            font-size: 1.1em;
+            line-height: 1.6;
+            color: var(--text-color);
+            font-weight: 300;
+        }
+
+        .control-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(10, 10, 26, 0.8);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--border-color);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+            z-index: 10;
+        }
+        
+        .panel-section {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-basis: 33.33%;
+        }
+
+        .panel-section.center {
+            justify-content: center;
+        }
+        .panel-section.right {
+            justify-content: flex-end;
+        }
+
+        .button {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 25px;
+            border: 1px solid var(--primary-color);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 400;
+            color: var(--text-color);
+            background-color: transparent;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 5px var(--glow-color);
+        }
+
+        .button:hover, .button.active {
+            background-color: var(--primary-color);
+            box-shadow: 0 0 15px var(--glow-color);
+            color: #fff;
+        }
+        
+        #toggleAudio.active .button-icon {
+            color: var(--secondary-color);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .status-container {
+            font-size: 14px;
+            color: var(--text-color);
+        }
+
+        .status-container.error {
+            color: #f87171; /* red-400 */
+        }
+
+        .recording-stats {
+            display: flex;
+            gap: 25px;
+        }
+
+        .stat-item {
+            text-align: right;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #9ca3af; /* gray-400 */
+            margin-bottom: 2px;
+        }
+
+        .stat-value {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+    </style>
+</head>
+<body>
+    <div class="background-grid"></div>
+
+    <header>
+        <h1>대성 AI 면접 시스템</h1>
+    </header>
+
+    <div class="container">
+        <div class="interview-container">
+            <!-- 사용자 비디오 섹션 -->
+            <div class="video-section">
+                <h2 class="video-title">You</h2>
+                <div class="video-wrapper">
+                    <div class="video-container">
+                        <video id="videoPreview" autoplay muted playsinline></video>
+                    </div>
+                </div>
+            </div>
+            <!-- AI 아바타 섹션 -->
+            <div class="video-section">
+                <h2 class="video-title">채용 AI 면접관</h2>
+                <div class="video-wrapper">
+                    <div class="avatar-container">
+                        <canvas id="avatar-canvas"></canvas>
+                    </div>
+                </div>
+                <div id="question-display">
+                    <div class="question-header">
+                        <p id="question-text">면접 시작 버튼을 누르면 AI 면접관의 질문이 이곳에 표시됩니다.</p>
+                    </div>
+                </div>
+
+                <style>
+                    .question-header {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: flex-start;
+                        width: 100%;
+                    }
+
+                    #answer-timer {
+                        font-family: 'Poppins', monospace;
+                        font-size: 1.4em;
+                        font-weight: 600;
+                        color: var(--secondary-color);
+                        padding: 8px 15px;
+                        border-radius: 8px;
+                        background: rgba(56, 189, 248, 0.15);
+                        border: 2px solid var(--secondary-color);
+                        min-width: 80px;
+                        text-align: center;
+                        box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+                        margin-left: 15px;
+                    }
+
+                    #answer-timer.warning {
+                        color: #fbbf24;
+                        border-color: #fbbf24;
+                        background: rgba(251, 191, 36, 0.1);
+                    }
+
+                    #answer-timer.danger {
+                        color: #ef4444;
+                        border-color: #ef4444;
+                        background: rgba(239, 68, 68, 0.1);
+                    }
+                </style>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <div class="panel-section left">
+            <div id="statusContainer" class="status-container">
+                <div id="statusText">시스템 초기화 중...</div>
+            </div>
+        </div>
+        <div class="panel-section center">
+            <button id="toggleAudio" class="button">
+                <span class="button-icon">▶</span>
+                <span class="button-text">면접 시작</span>
+            </button>
+        </div>
+        <div class="panel-section right">
+            <div id="recordingStatus" style="display: none;">
+                <div class="recording-stats">
+                    <div class="stat-item">
+                        <div class="stat-label">녹화 시간</div>
+                        <div id="recordingTime" class="stat-value">0:00</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">파일 크기</div>
+                        <div id="fileSize" class="stat-value">0 MB</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-label">비트레이트</div>
+                        <div id="bitrate" class="stat-value">0 Mbps</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 기존 스크립트 (수정 없음) -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // 전역 변수들을 window 객체에 바인딩
+        window.mediaRecorder = null;
+        window.recordedChunks = [];
+        window.lastChunkTime = Date.now();
+        window.retryCount = 0;
+        window.isRecording = false;
+        window.isPaused = false;
+        window.videoStream = null;
+        window.ws = null;
+        window.videoWs = null;
+        window.recordingStartTime = 0;
+        window.recordingInterval = null;
+        window.currentSessionId = null;
+        window.audioPlayer = null;
+        window.totalBytesSent = 0;
+        window.audioProcessorNode = null;
+        window.answerTimer = null;
+        window.answerStartTime = null;
+        window.answerTimeLimit = 90; // 90초
+        // 이제 AudioContext를 전역으로 관리하지 않고, 노드들을 관리합니다.
+        window.userMicSource = null;
+        window.aiAudioSource = null;
+        window.recorderDestination = null;
+        window.micProcessorSource = null;
+        window.avatarController = null;
+
+        // 상수 설정
+        const VIDEO_CONFIG = {
+            width: { ideal: 1280, max: 1920 },
+            height: { ideal: 720, max: 1080 },
+            frameRate: { ideal: 30, max: 30 },
+            facingMode: "user"
+        };
+
+        const MEDIA_RECORDER_OPTIONS = {
+            mimeType: 'video/webm;codecs=vp8,opus',
+            videoBitsPerSecond: 2500000,  // 2.5 Mbps
+            audioBitsPerSecond: 128000    // 128 kbps
+        };
+
+        const CHUNK_INTERVAL = 2000; // 2초마다 청크 생성
+
+        // 오디오 설정
+        const AUDIO_CONFIG = {
+            sampleRate: 48000,
+            bufferSize: 4096,
+            channels: 2,
+            bitsPerSample: 16
+        };
+
+        // 아바타 컨트롤러 클래스 추가
+        // import * as THREE from 'three'; // This line is removed as it's now imported directly
+        // import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; // This line is removed as it's now imported directly
+        // import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; // This line is removed as it's now imported directly
+
+        class AvatarController {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.avatar = null;
+                this.isAnimating = false;
+                this.morphTargets = null;
+                this.morphTargetDictionary = null; 
+                this.animationMixer = null;
+                this.lastAmplitude = 0;
+                this.targetAmplitude = 0;
+                this.smoothingFactor = 0.2; // 더 빠른 반응을 위해 감소
+                this.controls = null;
+                this.headBone = null; // 머리 움직임 제어용
+                this.spineBone = null; // 몸통 움직임 제어용
+                this.leftArm = null; // 왼팔 제스쳐용
+                this.rightArm = null; // 오른팔 제스쳐용
+                this.leftHand = null; // 왼손 제스쳐용
+                this.rightHand = null; // 오른손 제스쳐용
+                this.leftForeArm = null; // 왼팔 하부
+                this.rightForeArm = null; // 오른팔 하부
+                this.leftShoulder = null; // 왼쪽 어깨
+                this.rightShoulder = null; // 오른쪽 어깨
+                this.neck = null; // 목
+                this.blinkTimeout = null; // 눈 깜빡임 타이머
+                this.gestureTimeout = null; // 제스처 타이머
+                this.gestureClips = []; // 제스처 애니메이션 클립
+                this.audioAnalyser = null; // AI 음성 분석기
+                this.amplitudeData = null; // 분석 데이터 배열
+                this.audioWorkletNode = null;
+                this.lastSpeakTime = 0; // 마지막 말한 시간
+                this.speakingThreshold = 0.01; // 말하기 감지 임계값
+                this.gestureIntensity = 0.1; // 제스쳐 강도 (매우 부드럽게)
+                this.expressiveMode = false; // 처음에는 비활성화
+                this.gestureActivationDelay = 3000; // 3초 후에 제스쳐 활성화
+                this.startTime = Date.now(); // 시작 시간 기록
+                this.lipSyncTimer = null; // 립싱크 자동 종료 타이머
+                this.lipSyncDuration = 10000; // 최대 10초 후 자동 종료
+                this.debugCounter = 0; // 디버깅용 카운터
+            }
+
+            async init(audioPlayer) { // AudioContext를 인자로 받음
+                // Three.js 초기화
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xf0f0f0);
+
+                const container = document.getElementById('avatar-canvas');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+                // 카메라 위치를 조정하여 두상이 잘리지 않도록 수정
+                this.camera.position.set(0, 1.65, 1.0); // Y축을 살짝 올리고, Z축을 뒤로 이동
+                this.camera.lookAt(0, 1.6, 0); // 시선을 약간 위로 조정
+
+                this.renderer = new THREE.WebGLRenderer({
+                    canvas: container,
+                    antialias: true
+                });
+                this.renderer.setSize(width, height);
+                this.renderer.setPixelRatio(window.devicePixelRatio);
+
+                // 조명 설정
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+                this.scene.add(ambientLight);
+
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+                directionalLight.position.set(0, 1, 2);
+                this.scene.add(directionalLight);
+                
+                // 아바타 로드
+                try {
+                    const loader = new GLTFLoader();
+                    // 사용자가 제공한 새로운 URL로 변경
+                    //const avatarUrl = 'https://models.readyplayer.me/68759e65101582e6f2d9a072.glb';
+                    const avatarUrl = 'https://models.readyplayer.me/68773fd44e9591b0e2f59052.glb';
+
+                    const gltf = await loader.loadAsync(avatarUrl);
+                    this.avatar = gltf.scene;
+                    this.scene.add(this.avatar);
+
+                    // 모든 움직임을 위한 Bone 찾기 - 상세 매핑
+                    this.avatar.traverse(object => {
+                        if (object.isBone) {
+                            const name = object.name.toLowerCase();
+                            console.log(`[BONE] 발견: ${object.name}`);
+                            
+                            // 머리와 목
+                            if (object.name === 'Head' || name.includes('head')) this.headBone = object;
+                            if (object.name === 'Neck' || name.includes('neck')) this.neck = object;
+                            
+                            // 몸통
+                            if (object.name === 'Spine' || name.includes('spine')) this.spineBone = object;
+                            
+                            // 왼쪽 팔 - 다양한 패턴으로 검색
+                            if (name.includes('leftarm') || name.includes('left_arm') || 
+                                name.includes('leftupperarm') || name.includes('left_upperarm') ||
+                                object.name === 'LeftArm' || object.name === 'Left_Arm') {
+                                this.leftArm = object;
+                            }
+                            if (name.includes('leftforearm') || name.includes('left_forearm') ||
+                                name.includes('leftlowerarm') || name.includes('left_lowerarm')) {
+                                this.leftForeArm = object;
+                            }
+                            if (name.includes('lefthand') || name.includes('left_hand')) {
+                                this.leftHand = object;
+                            }
+                            if (name.includes('leftshoulder') || name.includes('left_shoulder')) {
+                                this.leftShoulder = object;
+                            }
+                            
+                            // 오른쪽 팔 - 다양한 패턴으로 검색
+                            if (name.includes('rightarm') || name.includes('right_arm') || 
+                                name.includes('rightupperarm') || name.includes('right_upperarm') ||
+                                object.name === 'RightArm' || object.name === 'Right_Arm') {
+                                this.rightArm = object;
+                            }
+                            if (name.includes('rightforearm') || name.includes('right_forearm') ||
+                                name.includes('rightlowerarm') || name.includes('right_lowerarm')) {
+                                this.rightForeArm = object;
+                            }
+                            if (name.includes('righthand') || name.includes('right_hand')) {
+                                this.rightHand = object;
+                            }
+                            if (name.includes('rightshoulder') || name.includes('right_shoulder')) {
+                                this.rightShoulder = object;
+                            }
+                        }
+                    });
+
+                    // 찾은 본들 로깅
+                    if (this.headBone) console.log('[INFO] ✅ Head Bone 찾음:', this.headBone.name);
+                    if (this.neck) console.log('[INFO] ✅ Neck Bone 찾음:', this.neck.name);
+                    if (this.spineBone) console.log('[INFO] ✅ Spine Bone 찾음:', this.spineBone.name);
+                    if (this.leftArm) console.log('[INFO] ✅ Left Arm Bone 찾음:', this.leftArm.name);
+                    if (this.rightArm) console.log('[INFO] ✅ Right Arm Bone 찾음:', this.rightArm.name);
+                    if (this.leftForeArm) console.log('[INFO] ✅ Left ForeArm Bone 찾음:', this.leftForeArm.name);
+                    if (this.rightForeArm) console.log('[INFO] ✅ Right ForeArm Bone 찾음:', this.rightForeArm.name);
+                    if (this.leftHand) console.log('[INFO] ✅ Left Hand Bone 찾음:', this.leftHand.name);
+                    if (this.rightHand) console.log('[INFO] ✅ Right Hand Bone 찾음:', this.rightHand.name);
+                    if (this.leftShoulder) console.log('[INFO] ✅ Left Shoulder Bone 찾음:', this.leftShoulder.name);
+                    if (this.rightShoulder) console.log('[INFO] ✅ Right Shoulder Bone 찾음:', this.rightShoulder.name);
+                    
+                    // 초기 자세를 자연스럽게 설정
+                    this.setNaturalInitialPose();
+                    
+
+                    // 애니메이션 설정
+                    this.animationMixer = new THREE.AnimationMixer(this.avatar);
+                    
+                    // 애니메이션이 존재하는지 확인 후 지능적으로 처리
+                    if (gltf.animations && gltf.animations.length > 0) {
+                        console.log('[INFO] 발견된 애니메이션 클립:', gltf.animations.map(a => a.name));
+
+                        const gestureKeywords = ['greet', 'wave', 'hello', 'gesture', 'talk'];
+                        this.gestureClips = gltf.animations.filter(clip => 
+                            gestureKeywords.some(keyword => clip.name.toLowerCase().includes(keyword))
+                        );
+
+                        // 제스처가 아닌 첫 번째 애니메이션을 기본(idle) 애니메이션으로 사용
+                        const idleAnimation = gltf.animations.find(clip => !this.gestureClips.includes(clip)) || gltf.animations[0];
+                        
+                        this.animationMixer.clipAction(idleAnimation).play();
+
+                        if (this.gestureClips.length > 0) {
+                            console.log(`[INFO] ${this.gestureClips.length}개의 제스처 애니메이션을 찾았습니다:`, this.gestureClips.map(c => c.name));
+                            this.scheduleGesture();
+                        } else {
+                            console.warn('[WARN] 이 모델에는 제스처 키워드를 포함한 애니메이션이 없습니다.');
+                        }
+                    } else {
+                        console.warn('[WARN] 이 모델에는 애니메이션 클립이 없습니다. 제스처 기능이 비활성화됩니다.');
+                    }
+
+
+                    // 모프 타겟 설정
+                    let headMesh = null;
+                    const preferredMorphKeys = ['viseme_aa', 'jawOpen', 'mouthOpen'];
+                    const candidates = [];
+                    this.avatar.traverse(o => {
+                        if (o.isSkinnedMesh && o.morphTargetInfluences) candidates.push(o);
+                    });
+
+                    if (candidates.length > 0) {
+                        // 우선순위 1: 이름에 'head'가 있고, 선호하는 키를 가진 메쉬
+                        headMesh = candidates.find(m => 
+                            m.name.toLowerCase().includes('head') &&
+                            m.morphTargetDictionary &&
+                            preferredMorphKeys.some(key => m.morphTargetDictionary.hasOwnProperty(key))
+                        );
+                        // 우선순위 2: 선호하는 키만 가진 메쉬
+                        if (!headMesh) {
+                            headMesh = candidates.find(m => 
+                                m.morphTargetDictionary &&
+                                preferredMorphKeys.some(key => m.morphTargetDictionary.hasOwnProperty(key))
+                            );
+                        }
+                        // 우선순위 3: 이름에 'head'만 있는 메쉬
+                        if (!headMesh) {
+                            headMesh = candidates.find(m => m.name.toLowerCase().includes('head'));
+                        }
+                        // 우선순위 4: 그냥 첫 번째 후보
+                        if (!headMesh) {
+                            headMesh = candidates[0];
+                        }
+                    }
+
+                    if (headMesh) {
+                        this.morphTargets = headMesh.morphTargetInfluences;
+                        this.morphTargetDictionary = headMesh.morphTargetDictionary;
+                        console.log(`[INFO] 립싱크 메쉬로 '${headMesh.name}' 선택.`, { dictionary: this.morphTargetDictionary });
+                        this.scheduleBlink(); // 눈 깜빡임 시작
+                    } else {
+                        console.warn('[WARN] 립싱크에 사용할 수 있는 메쉬를 찾지 못했습니다.');
+                    }
+
+                    // AudioWorklet 노드 설정 - 향상된 데이터 처리
+                    if (audioPlayer && audioPlayer.getWorkletNode()) {
+                        this.audioWorkletNode = audioPlayer.getWorkletNode();
+                        this.audioWorkletNode.port.onmessage = (event) => {
+                            if (event.data && event.data.type === 'amplitude') {
+                                // 더 민감한 진폭 감지
+                                this.targetAmplitude = Math.max(event.data.value, event.data.rawAmplitude || 0);
+                                
+                                // 오디오가 감지되면 즉시 애니메이션 상태 업데이트
+                                if (event.data.hasAudio && this.targetAmplitude > 0.001) {
+                                    this.lastSpeakTime = Date.now() * 0.001;
+                                    console.log(`[AUDIO] 진폭 감지: ${this.targetAmplitude.toFixed(4)}`);
+                                }
+                            }
+                        };
+                        console.log('[INFO] AudioWorklet 메시지 핸들러 설정 완료');
+                    }
+
+                    // 컨트롤 설정
+                    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                    this.controls.enableDamping = true;
+                    this.controls.dampingFactor = 0.05;
+                    this.controls.minDistance = 0.5; // 최소 줌 거리 조정
+                    this.controls.maxDistance = 5;
+                    this.controls.target.set(0, 1.6, 0); // 컨트롤 타겟을 lookAt과 일치
+
+                    // 렌더링 시작
+                    this.animate();
+
+                } catch (error) {
+                    console.error('아바타 로드 실패:', error);
+                    updateStatus('아바타 모델을 로드하는 데 실패했습니다. 네트워크 연결을 확인하거나 다른 모델을 시도하세요.', true);
+                    throw error; // 에러를 다시 던져서 세션 시작을 중단
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+
+                const delta = 0.016; // ~60fps
+                const time = Date.now() * 0.0005;
+                const currentTime = Date.now();
+
+                // 제스쳐 점진적 활성화 - 3초 후에 활성화
+                if (!this.expressiveMode && (currentTime - this.startTime) > this.gestureActivationDelay) {
+                    this.expressiveMode = true;
+                    console.log('[GESTURE] ✅ 제스쳐 시스템 활성화됨 (3초 후)');
+                }
+
+                if (this.controls) {
+                    this.controls.update();
+                }
+
+                if (this.animationMixer) {
+                    this.animationMixer.update(delta);
+                }
+                
+                // 립싱크 업데이트 (통합)
+                this.updateMouthShape();
+
+                // 기본 미세한 움직임 (항상) - 아주 부드럽게
+                if (this.spineBone) {
+                    this.spineBone.rotation.y = Math.sin(time * 0.3) * 0.02; // 더 부드럽게
+                    this.spineBone.rotation.z = Math.sin(time * 0.4) * 0.01; // 더 부드럽게
+                }
+                
+                // 표현력 강화된 애니메이션 (3초 후에만 활성화)
+                if (this.expressiveMode) {
+                    const speakingIntensity = this.isAnimating ? 1.0 : 0.3;
+                    const currentAmplitude = this.lastAmplitude;
+                    
+                    // 머리 움직임 강화 - 항상 움직이되 말할 때 더 과장 (훨씬 부드럽게)
+                    if (this.headBone) {
+                        const headIntensity = speakingIntensity * (0.3 + currentAmplitude * 0.7); // 강도 대폭 감소
+                        // 좌우로 흔들림
+                        this.headBone.rotation.y = Math.sin(time * 1.2) * 0.05 * headIntensity; // 1/3로 감소
+                        // 위아래로 끄덕임
+                        this.headBone.rotation.x = Math.sin(time * 0.8) * 0.04 * headIntensity; // 1/3로 감소
+                        // 약간의 기울임
+                        this.headBone.rotation.z = Math.sin(time * 0.6) * 0.03 * headIntensity; // 1/3로 감소
+                    }
+                    
+                    // 향상된 팔과 손 제스쳐 시스템
+                    this.updateAdvancedGestures(time, speakingIntensity, currentAmplitude);
+                    
+                    // 몸통 표현력 강화
+                    if (this.spineBone && this.isAnimating) {
+                        const bodyIntensity = speakingIntensity * currentAmplitude;
+                        this.spineBone.rotation.y += Math.sin(time * 1.1) * 0.1 * bodyIntensity;
+                        this.spineBone.rotation.x = Math.sin(time * 0.5) * 0.05 * bodyIntensity;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            // 립싱크 업데이트 함수 - 완전히 재설계
+            updateMouthShape() {
+                if (!this.morphTargets) return;
+
+                const time = Date.now() * 0.001;
+
+                // 진폭값 스무딩 처리
+                this.lastAmplitude = this.lastAmplitude * (1 - this.smoothingFactor) + 
+                                    this.targetAmplitude * this.smoothingFactor;
+
+                // 오디오가 없거나 애니메이션이 비활성화된 경우 입 모양 초기화
+                if (!this.isAnimating || this.targetAmplitude < 0.001) {
+                    this.lastAmplitude = 0;
+                    this.targetAmplitude = 0;
+                    
+                    // 모든 입 관련 모프 타겟 초기화
+                    if (this.morphTargetDictionary) {
+                        const morphTargets = [
+                            'viseme_aa', 'jawOpen', 'mouthOpen',
+                            'viseme_E', 'viseme_I', 'viseme_O', 'viseme_U'
+                        ];
+                        morphTargets.forEach(target => {
+                            const index = this.morphTargetDictionary[target];
+                            if (index !== undefined) {
+                                this.morphTargets[index] = 0;
+                            }
+                        });
+                    } else if (this.morphTargets.length > 0) {
+                        this.morphTargets[0] = 0;
+                    }
+                    return;
+                }
+
+                // 오디오 감지 시 타이머 업데이트
+                if (this.targetAmplitude > this.speakingThreshold) {
+                    this.lastSpeakTime = time;
+                    if (this.lipSyncTimer) {
+                        clearTimeout(this.lipSyncTimer);
+                        this.lipSyncTimer = setTimeout(() => {
+                            console.log("[LIPSYNC] 오디오 진폭 감지 중단으로 립싱크 종료");
+                            this.stopLipSync();
+                        }, 1000); // 1초간 오디오가 없으면 종료
+                    }
+                }
+
+                // 말하는 중일 때만 입 모양 업데이트
+                const isCurrentlySpeaking = (time - this.lastSpeakTime) < 0.3; // 더 빠른 반응
+                if (!isCurrentlySpeaking) {
+                    return;
+                }
+
+                // 진폭 계산 - 자연스러운 움직임
+                let finalAmplitude = Math.min(Math.max(this.lastAmplitude * 3.0, 0.1), 0.8);
+                finalAmplitude *= (0.8 + Math.sin(time * 8) * 0.2);
+                
+                // 주기적 디버깅 (2초마다)
+                this.debugCounter++;
+                if (this.debugCounter % 120 === 0) { // 60fps 기준 2초마다
+                    console.log(`[LIPSYNC] 🔍 상태: isAnimating=${this.isAnimating}, finalAmplitude=${finalAmplitude.toFixed(4)}, isCurrentlySpeaking=${isCurrentlySpeaking}, 마지막 말한지 ${(time - this.lastSpeakTime).toFixed(1)}초 경과`);
+                }
+
+                // 다중 모프 타겟을 사용한 더 자연스러운 입 모양
+                if (this.morphTargetDictionary) {
+                    // 다양한 입 모양을 조합하여 사용
+                    const morphTargets = [
+                        { name: 'viseme_aa', weight: 1.0 },
+                        { name: 'jawOpen', weight: 0.8 },
+                        { name: 'mouthOpen', weight: 0.6 },
+                        { name: 'viseme_E', weight: 0.4 },
+                        { name: 'viseme_I', weight: 0.3 },
+                        { name: 'viseme_O', weight: 0.5 },
+                        { name: 'viseme_U', weight: 0.4 }
+                    ];
+
+                    // 모든 입 관련 모프 타겟 초기화
+                    morphTargets.forEach(target => {
+                        const index = this.morphTargetDictionary[target.name];
+                        if (index !== undefined) {
+                            this.morphTargets[index] = 0;
+                        }
+                    });
+
+                    // 현재 시간에 따라 다른 비세임 적용
+                    const primaryTarget = morphTargets[Math.floor(time * 2) % morphTargets.length];
+                    const primaryIndex = this.morphTargetDictionary[primaryTarget.name];
+                    
+                    if (primaryIndex !== undefined) {
+                        this.morphTargets[primaryIndex] = finalAmplitude * primaryTarget.weight;
+                    }
+
+                    // 보조 모프 타겟들도 약하게 적용
+                    morphTargets.forEach((target, i) => {
+                        if (target.name !== primaryTarget.name) {
+                            const index = this.morphTargetDictionary[target.name];
+                            if (index !== undefined) {
+                                const secondaryAmplitude = finalAmplitude * target.weight * 0.3 * 
+                                                         Math.sin(time * 3 + i) * 0.5;
+                                this.morphTargets[index] = Math.max(0, secondaryAmplitude);
+                            }
+                        }
+                    });
+
+                    // 기본 jawOpen이 없으면 첫 번째 사용 가능한 모프 타겟 사용
+                    if (primaryIndex === undefined && this.morphTargets.length > 0) {
+                        this.morphTargets[0] = finalAmplitude;
+                    }
+                } else if (this.morphTargets.length > 0) {
+                    // 딕셔너리가 없는 경우 첫 번째 모프 타겟만 사용
+                    this.morphTargets[0] = finalAmplitude;
+                }
+            }
+
+            startLipSync() {
+                if (this.isAnimating) {
+                    // 이미 립싱크가 활성화되어 있으면 타이머만 갱신
+                    if (this.lipSyncTimer) {
+                        clearTimeout(this.lipSyncTimer);
+                    }
+                    return;
+                }
+
+                console.log("[LIPSYNC] 🎤 립싱크 시작");
+                this.isAnimating = true;
+                this.lastAmplitude = 0;
+                this.targetAmplitude = 0;
+                this.lastSpeakTime = Date.now() * 0.001;
+                
+                // 짧은 자동 종료 타이머 설정
+                this.lipSyncTimer = setTimeout(() => {
+                    console.log("[LIPSYNC] 자동 타이머에 의한 립싱크 종료");
+                    this.stopLipSync();
+                }, 500); // 0.5초 후 자동 종료 (오디오가 없으면)
+                
+                // 입 모양 즉시 초기화
+                this._resetMouthShape();
+            }
+
+            stopLipSync() {
+                if (!this.isAnimating) return;
+                
+                console.log('[LIPSYNC] 립싱크 중지');
+                this.isAnimating = false;
+                this.targetAmplitude = 0;
+                this.lastAmplitude = 0;
+                
+                // 타이머 해제
+                if (this.lipSyncTimer) {
+                    clearTimeout(this.lipSyncTimer);
+                    this.lipSyncTimer = null;
+                }
+                
+                // 입 모양 즉시 초기화
+                this._resetMouthShape();
+            }
+
+            // 입 모양 초기화를 위한 내부 메서드
+            _resetMouthShape() {
+                if (!this.morphTargets) return;
+                
+                // 모든 입 관련 모프 타겟 초기화
+                if (this.morphTargetDictionary) {
+                    const morphTargets = [
+                        'viseme_aa', 'jawOpen', 'mouthOpen',
+                        'viseme_E', 'viseme_I', 'viseme_O', 'viseme_U'
+                    ];
+                    morphTargets.forEach(target => {
+                        const index = this.morphTargetDictionary[target];
+                        if (index !== undefined) {
+                            this.morphTargets[index] = 0;
+                        }
+                    });
+                } else if (this.morphTargets.length > 0) {
+                    // 딕셔너리가 없는 경우 첫 번째 모프 타겟만 사용
+                    this.morphTargets[0] = 0;
+                }
+            }
+
+            // 눈 깜빡임 관련 메서드 추가
+            scheduleBlink() {
+                if (this.blinkTimeout) clearTimeout(this.blinkTimeout);
+                // 2~7초마다 무작위로 깜빡임
+                const blinkDelay = Math.random() * 5000 + 2000; 
+                this.blinkTimeout = setTimeout(() => this.blink(), blinkDelay);
+            }
+
+            blink() {
+                if (!this.morphTargetDictionary) {
+                    this.scheduleBlink();
+                    return;
+                }
+                const eyeCloseIndex = this.morphTargetDictionary['eyesClosed'];
+
+                if (eyeCloseIndex === undefined || !this.morphTargets) {
+                    this.scheduleBlink();
+                    return;
+                }
+                
+                this.morphTargets[eyeCloseIndex] = 1; // 눈 감기
+                setTimeout(() => {
+                    if(this.morphTargets) { // 세션 종료 시 에러 방지
+                        this.morphTargets[eyeCloseIndex] = 0; // 눈 뜨기
+                    }
+                    this.scheduleBlink();
+                }, 150); // 깜빡이는 속도
+            }
+
+            // 차분하고 자연스러운 제스처 스케줄링
+            scheduleGesture() {
+                if (this.gestureTimeout) clearTimeout(this.gestureTimeout);
+                
+                // 제스쳐 빈도를 대폭 줄여서 더 차분하게
+                let gestureDelay;
+                if (this.isAnimating) {
+                    gestureDelay = Math.random() * 5000 + 3000; // 3~8초 (적당히)
+                } else {
+                    gestureDelay = Math.random() * 8000 + 5000; // 5~13초 (가끔)
+                }
+                
+                this.gestureTimeout = setTimeout(() => this.playRandomGesture(), gestureDelay);
+                console.log(`[GESTURE] 🕊️ 차분한 제스쳐 예약: ${(gestureDelay/1000).toFixed(1)}초 후`);
+            }
+
+            playRandomGesture() {
+                // 제스처 클립이 없어도 수동 제스처 실행
+                if (this.gestureClips.length === 0) { 
+                    this.performManualGesture();
+                    this.scheduleGesture();
+                    return;
+                }
+
+                // 80% 확률로 수동 제스처 우선 사용 (더 다양하고 표현력 풍부)
+                if (Math.random() < 0.8) {
+                    this.performManualGesture();
+                    console.log(`[GESTURE] 🤲 수동 제스쳐 실행`);
+                } else {
+                    const clip = this.gestureClips[Math.floor(Math.random() * this.gestureClips.length)];
+                    const action = this.animationMixer.clipAction(clip);
+                    action.setLoop(THREE.LoopOnce);
+                    action.reset().play();
+                    console.log(`[GESTURE] 🎭 애니메이션 클립 실행: ${clip.name}`);
+                    
+                    // 애니메이션이 끝나면 다시 스케줄링
+                    const listener = (e) => {
+                        if (e.action === action) {
+                            this.animationMixer.removeEventListener('finished', listener);
+                            this.scheduleGesture();
+                        }
+                    };
+                    this.animationMixer.addEventListener('finished', listener);
+                    return;
+                }
+                
+                this.scheduleGesture();
+            }
+
+            // 초기 자세는 모델의 기본값 그대로 사용 (수정하지 않음)
+            setNaturalInitialPose() {
+                console.log('[POSE] 모델 기본 자세 유지 (수정하지 않음)');
+                // 아무것도 하지 않음 - 모델의 원래 기본 자세 그대로 유지
+            }
+
+            // 자연스럽고 부드러운 제스쳐 시스템 - 무서운 느낌 제거
+            updateAdvancedGestures(time, speakingIntensity, currentAmplitude) {
+                if (!this.expressiveMode) return;
+                
+                // 강도를 대폭 줄이고 랜덤성 추가
+                const baseIntensity = speakingIntensity * (0.1 + currentAmplitude * 0.15); // 훨씬 더 부드럽게
+                const randomFactor = Math.sin(time * 0.1) * 0.5 + 0.5; // 0-1 사이 천천히 변화
+                const gestureIntensity = baseIntensity * randomFactor;
+            }
+
+            // 부드럽고 자연스러운 수동 제스처 - 무서운 팔 움직임 제거
+            performManualGesture() {
+                if (!this.expressiveMode) return;
+                
+                // 팔 움직임이 포함된 제스쳐 제거, 머리와 몸통 중심으로
+                const safeGestureTypes = [0, 1, 2, 7, 8, 9]; // 안전한 제스쳐만 선택
+                const gestureType = safeGestureTypes[Math.floor(Math.random() * safeGestureTypes.length)];
+                const duration = 2000 + Math.random() * 2000; // 더 길고 부드럽게 2-4초
+                const startTime = Date.now();
+                
+                const gestureAnimation = () => {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+                    const intensity = Math.sin(progress * Math.PI) * (this.gestureIntensity * 0.3); // 강도 70% 감소
+                    
+                    switch (gestureType) {
+                        case 0: // 고개 끄덕임 (동의)
+                            if (this.headBone) {
+                                this.headBone.rotation.x += Math.sin(progress * Math.PI * 3) * 0.3 * intensity;
+                            }
+                            break;
+                        case 1: // 고개 흔들기 (부정)
+                            if (this.headBone) {
+                                this.headBone.rotation.y += Math.sin(progress * Math.PI * 4) * 0.35 * intensity;
+                            }
+                            break;
+                        case 2: // 고개 갸우뚱 (의문)
+                            if (this.headBone) {
+                                this.headBone.rotation.z += Math.sin(progress * Math.PI * 2) * 0.25 * intensity;
+                            }
+                            break;
+                        // 팔/손 관련 제스쳐들은 안전한 제스쳐 리스트에서 제외됨
+                        // case 3, 4, 5, 6은 더 이상 사용하지 않음
+                        case 7: // 몸 기울이기 (관심)
+                            if (this.spineBone) {
+                                this.spineBone.rotation.z += Math.sin(progress * Math.PI * 1.5) * 0.15 * intensity;
+                            }
+                            break;
+                        case 8: // 앞으로 숙이기 (집중)
+                            if (this.spineBone) {
+                                this.spineBone.rotation.x += Math.sin(progress * Math.PI * 1.8) * 0.2 * intensity;
+                            }
+                            break;
+                        case 9: // 목 늘이기 (생각) - 더 부드럽게
+                            if (this.neck) {
+                                this.neck.rotation.x += Math.sin(progress * Math.PI * 1.5) * 0.08 * intensity;
+                            }
+                            break;
+                        // case 10, 11: 복합 제스쳐들은 팔 움직임이 포함되어 제거됨
+                    }
+                    
+                    if (progress < 1) {
+                        requestAnimationFrame(gestureAnimation);
+                    }
+                };
+                
+                requestAnimationFrame(gestureAnimation);
+            }
+
+            // 창 크기 변경 대응
+            resize() {
+                if (!this.camera || !this.renderer) return;
+
+                const container = document.getElementById('avatar-canvas');
+                const width = container.clientWidth;
+                const height = container.clientHeight;
+
+                this.camera.aspect = width / height;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(width, height);
+            }
+        }
+
+        // 전역 변수에 아바타 컨트롤러 추가
+        // let avatarController = null; // This line is removed as it's now global
+
+        const mainSocketUrl = `ws://${window.location.host}/ws`;
+        const videoSocketUrl = `ws://${window.location.host}/video_ws`;
+
+        // UI 요소
+        const toggleAudioBtn = document.getElementById('toggleAudio');
+        const buttonIcon = toggleAudioBtn.querySelector('.button-icon');
+        const buttonText = toggleAudioBtn.querySelector('.button-text');
+        const statusContainer = document.getElementById('statusContainer');
+        const statusText = document.getElementById('statusText');
+        const recordingStatusDiv = document.getElementById('recordingStatus');
+        const recordingTimeDiv = document.getElementById('recordingTime');
+        const fileSizeDiv = document.getElementById('fileSize');
+        const bitrateDiv = document.getElementById('bitrate');
+        const videoPreview = document.getElementById('videoPreview');
+        
+        // AudioWorklet을 위한 오디오 플레이어 클래스
+        class AudioPlayer {
+            constructor() {
+                this.audioContext = null;
+                this.workletNode = null;
+                this.destinationNode = null;
+                this.analyserNode = null;
+            }
+
+            async init(sampleRate = 24000) {
+                try {
+                    // 이미 초기화된 경우 AudioContext 재개만 시도
+                    if (this.audioContext) {
+                        if (this.audioContext.state === 'suspended') {
+                            await this.audioContext.resume();
+                            console.log(`[AUDIO] AudioContext resumed. State: ${this.audioContext.state}`);
+                        }
+                        return;
+                    }
+                    
+                    // 새로운 AudioContext 생성
+                    this.audioContext = new (window.AudioContext || window.webkitAudioContext)({
+                        sampleRate: sampleRate,
+                        latencyHint: 'interactive'
+                    });
+                    console.log(`[AUDIO] AudioContext created. Initial state: ${this.audioContext.state}`);
+
+                    // AudioContext 자동 시작 시도
+                    if (this.audioContext.state === 'suspended') {
+                        await this.audioContext.resume();
+                        console.log(`[AUDIO] AudioContext auto-resumed. State: ${this.audioContext.state}`);
+                    }
+
+                    // AudioWorklet 설정
+                    const cacheBuster = new Date().getTime();
+                    const workletURL = `/static/audio-playback-worklet.js?v=${cacheBuster}`;
+                    await this.audioContext.audioWorklet.addModule(workletURL);
+                    this.workletNode = new AudioWorkletNode(this.audioContext, 'audio-playback-processor');
+                    
+                    // 오디오 노드 설정
+                    this.destinationNode = this.audioContext.createMediaStreamDestination();
+                    this.analyserNode = this.audioContext.createAnalyser();
+                    this.gainNode = this.audioContext.createGain();
+                    this.gainNode.gain.value = 1.0; // 기본 볼륨
+
+                    // 오디오 노드 연결
+                    this.workletNode.connect(this.gainNode);
+                    this.gainNode.connect(this.audioContext.destination);
+                    this.gainNode.connect(this.destinationNode);
+                    this.gainNode.connect(this.analyserNode);
+
+                    console.log("[AUDIO] Audio player initialized successfully");
+                    
+                    // 초기화 성공 알림
+                    updateStatus("오디오 시스템이 준비되었습니다.");
+                } catch (error) {
+                    console.error("[AUDIO] Failed to initialize audio system:", error);
+                    updateStatus("오디오 시스템 초기화 실패. 새로고침 후 다시 시도해주세요.", true);
+                    throw error;
+                }
+            }
+
+            getAiAudioTrack() {
+                return this.destinationNode.stream.getAudioTracks()[0];
+            }
+
+            getWorkletNode() {
+                return this.workletNode;
+            }
+
+            async resume() {
+                if (this.audioContext && this.audioContext.state === 'suspended') {
+                    await this.audioContext.resume();
+                    console.log(`[INFO] AudioContext resumed. New state: ${this.audioContext.state}`);
+                }
+            }
+
+            async play(audioData) {
+                try {
+                    // AudioContext 상태 확인 및 재개
+                    if (this.audioContext.state === 'suspended') {
+                        console.log('[AUDIO] Resuming suspended AudioContext...');
+                        await this.audioContext.resume();
+                    }
+
+                    if (!this.workletNode) {
+                        console.error('[AUDIO] WorkletNode not initialized');
+                        return;
+                    }
+
+                    // 오디오 데이터 유효성 확인
+                    if (!audioData || !audioData.buffer) {
+                        console.error('[AUDIO] Invalid audio data');
+                        return;
+                    }
+
+                    // 오디오 재생
+                    this.workletNode.port.postMessage(audioData.buffer);
+                    console.log('[AUDIO] Audio data sent to worklet:', audioData.buffer.byteLength, 'bytes');
+
+                } catch (error) {
+                    console.error('[AUDIO] Error playing audio:', error);
+                    // 오류 발생 시 AudioContext 재초기화 시도
+                    try {
+                        await this.init();
+                    } catch (initError) {
+                        console.error('[AUDIO] Failed to reinitialize audio system:', initError);
+                    }
+                }
+            }
+
+            stop() {
+                if (this.audioContext && this.audioContext.state === 'running') {
+                    this.audioContext.suspend();
+                }
+            }
+        }
+
+        function updateStatus(message, isError = false) {
+            console.log(isError ? "[ERROR]" : "[LOG]", message);
+            statusText.textContent = message;
+            statusContainer.className = isError ? 'status-container error' : 'status-container';
+            statusContainer.style.display = 'block';
+        }
+
+        let isNewAIResponse = true; // AI의 새 응답인지 추적하는 플래그
+
+        function connectMainWebsocket() {
+            if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+                console.log("[INFO] Main WebSocket is already open or connecting.");
+                return;
+            }
+            
+            ws = new WebSocket(mainSocketUrl);
+
+            ws.onopen = () => {
+                console.log("[INFO] Main WebSocket connection established.");
+                updateStatus("면접 시스템이 준비되었습니다. '면접 시작' 버튼을 누르세요.");
+            };
+
+            ws.onmessage = async (event) => {
+                console.log("[RAW WS MSG]", event.data);
+                try {
+                    const data = JSON.parse(event.data);
+                    console.log("[PARSED WS MSG]", data);
+                    // 서버-구동 타이머 이벤트 처리
+                    if (data.type === 'timer.start') {
+                        console.log('[TIMER] Received timer.start event:', data);
+                        const startTime = data.started_at || data.startedAt || Date.now();
+                        const timeLimit = data.time_limit || data.limit || 90;
+                        startAnswerTimer(startTime, timeLimit);
+                        return;
+                    }
+                    if (data.type === 'timer.stop') {
+                        console.log('[TIMER] Received timer.stop event');
+                        stopAnswerTimer();
+                        return;
+                    }
+                    if (data.type === 'timer.time_check') {
+                        console.log('[TIMER] Received timer.time_check event');
+                        if (answerTimer) {
+                            clearInterval(answerTimer);
+                            answerTimer = null;
+                        }
+                        const timerElement = document.getElementById('answer-timer');
+                        timerElement.style.display = 'block';
+                        timerElement.textContent = '0:00';
+                        timerElement.className = 'danger';
+                        return;
+                    }
+                    if (data.type === 'timer.status') {
+                        console.log('[TIMER] Received timer.status event:', data);
+                        const timerElement = document.getElementById('answer-timer');
+                        if (timerElement) {
+                            const minutes = Math.floor(data.remaining / 60);
+                            const seconds = data.remaining % 60;
+                            timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                            timerElement.style.display = 'block';
+                            
+                            // 남은 시간에 따라 스타일 변경
+                            if (data.remaining <= 0) {
+                                timerElement.className = 'danger';
+                            } else if (data.remaining <= 10) {
+                                timerElement.className = 'danger';
+                            } else if (data.remaining <= 30) {
+                                timerElement.className = 'warning';
+                            } else {
+                                timerElement.className = '';
+                            }
+                        }
+                        return;
+                    }
+                    
+                    if (data.type === 'session_created') {
+                        currentSessionId = data.session_id;
+                        console.log(`[INFO] 세션이 생성되었습니다: ${currentSessionId}`);
+                        updateStatus(`면접 세션이 시작되었습니다 (ID: ${currentSessionId}). AI의 첫 안내를 기다려주세요.`);
+                    } else if (data.type === 'response.audio.delta') {
+                        if (isNewAIResponse) {
+                                                                const questionTextElement = document.getElementById('question-text');
+                                    const timerElement = document.getElementById('answer-timer');
+                                    
+                                    // 인사말 감지 (transcript 내용으로 판단)
+                                    const isGreeting = data.transcript && (
+                                        data.transcript.includes("안녕하세요") ||
+                                        data.transcript.includes("면접관") ||
+                                        data.transcript.includes("마인입니다")
+                                    );
+                                    
+                                    // 인사말일 때는 타이머를 숨김
+                                    if (isGreeting && timerElement) {
+                                        timerElement.style.display = 'none';
+                                    }
+                                    
+                                    if (questionTextElement) {
+                                        if (isGreeting) {
+                                            questionTextElement.textContent = data.transcript;
+                                        } else {
+                                            questionTextElement.textContent = '...'; // 듣는 중 표시
+                                        }
+                                    }
+                                    isNewAIResponse = false;
+                                    
+                                    // 첫 번째 오디오 청크에서만 립싱크 시작
+                                    if (avatarController) {
+                                        avatarController.startLipSync();
+                                        console.log("[LIPSYNC] 립싱크 시작 - 오디오 스트림 감지");
+                                    }
+                        }
+                        console.log("[AUDIO DETECTED] Received audio chunk.");
+                        if (data.delta && typeof data.delta === 'string') {
+                            try {
+                                const audioData = atob(data.delta);
+                                const audioBytesForPlayback = new Uint8Array(audioData.length);
+                                for (let i = 0; i < audioData.length; i++) {
+                                    audioBytesForPlayback[i] = audioData.charCodeAt(i);
+                                }
+                                
+                                if(audioPlayer) {
+                                    try {
+                                        // 오디오 데이터 확인
+                                        if (!audioBytesForPlayback || audioBytesForPlayback.length === 0) {
+                                            console.error("[AUDIO] Empty audio data received");
+                                            return;
+                                        }
+                                        
+                                        // 오디오 재생 준비
+                                        const playAudio = async () => {
+                                            try {
+                                                // 오디오 컨텍스트 초기화 확인
+                                                if (!audioPlayer.audioContext) {
+                                                    await audioPlayer.init();
+                                                }
+                                                
+                                                // 오디오 컨텍스트 재개
+                                                if (audioPlayer.audioContext.state === 'suspended') {
+                                                    await audioPlayer.audioContext.resume();
+                                                }
+                                                
+                                                // 볼륨 설정
+                                                if (audioPlayer.gainNode) {
+                                                    audioPlayer.gainNode.gain.value = 1.0;
+                                                }
+                                                
+                                                // 립싱크 시작
+                                                if (avatarController) {
+                                                    avatarController.startLipSync();
+                                                }
+                                                
+                                                // 오디오 재생
+                                                await audioPlayer.play(audioBytesForPlayback);
+                                                console.log("[AUDIO] Audio chunk started:", audioBytesForPlayback.length, "bytes");
+                                            } catch (error) {
+                                                console.error("[AUDIO] Playback error:", error);
+                                            }
+                                        };
+                                        
+                                        // 다음 프레임에서 오디오 재생 시작
+                                        requestAnimationFrame(() => {
+                                            playAudio();
+                                        });
+                                        
+                                    } catch (error) {
+                                        console.error("[AUDIO] Setup error:", error);
+                                        updateStatus("오디오 시스템 오류가 발생했습니다.", true);
+                                    }
+                                } else {
+                                    console.error("[AUDIO] AudioPlayer not initialized");
+                                    updateStatus("오디오 시스템이 준비되지 않았습니다.", true);
+                                }
+                            } catch (e) {
+                                console.error("Error decoding or playing audio payload:", e);
+                            }
+                        }
+                    } else if (data.type === 'response.audio_transcript.done') {
+                        console.log("[TRANSCRIPT] Received transcript:", data);
+                        
+                        const transcript = data.transcript.trim().replace(/^"|"$/g, '');
+                        if (!transcript) {
+                            console.warn("[TRANSCRIPT] Empty transcript received");
+                            return;
+                        }
+                        
+                        // 인사말 단계 감지 (더 엄격한 조건)
+                        const isInGreetingPhase = transcript.includes("안녕하세요") || 
+                                                transcript.includes("면접관") || 
+                                                transcript.includes("마인입니다") ||
+                                                transcript.includes("진행됩니다") ||
+                                                transcript.includes("답변 시간") ||
+                                                transcript.includes("시작하겠습니다") ||
+                                                !transcript.includes("첫 번째 질문");
+                        
+                        // 실제 질문 시작 감지 (첫 번째 질문부터)
+                        const isQuestionStarting = transcript.includes("첫 번째 질문입니다") ||
+                                                 transcript.includes("첫 번째 질문 드리겠습니다");
+                        
+                        // UI 업데이트를 위한 함수
+                        const updateUI = () => {
+                            const questionTextElement = document.getElementById('question-text');
+                            const timerElement = document.getElementById('answer-timer');
+                            
+                            // 인사말 단계에서는 타이머와 질문 텍스트 숨김
+                            if (isInGreetingPhase && !isQuestionStarting) {
+                                if (timerElement) {
+                                    timerElement.style.display = 'none';
+                                    console.log("[TIMER] Timer hidden during greeting");
+                                }
+                                if (questionTextElement) {
+                                    questionTextElement.textContent = transcript;
+                                }
+                                console.log("[STATE] 인사말 진행 중");
+                                return;
+                            }
+                            
+                            // 첫 질문이 시작될 때만 UI 업데이트
+                            if (isQuestionStarting) {
+                                // 오디오 재생이 시작되고 나서 UI 업데이트
+                                setTimeout(() => {
+                                    // 먼저 질문 텍스트를 "..." 으로 설정
+                                    if (questionTextElement) {
+                                        questionTextElement.textContent = "...";
+                                    }
+                                    
+                                    // 1.5초 후에 실제 질문 텍스트와 타이머 표시
+                                    setTimeout(() => {
+                                        if (questionTextElement) {
+                                            questionTextElement.textContent = transcript;
+                                        }
+                                        if (timerElement) {
+                                            timerElement.style.display = 'block';
+                                            console.log("[TIMER] Timer displayed for first question");
+                                            resetAnswerTimer();
+                                        }
+                                        console.log("[STATE] 첫 질문 시작 - 타이머 및 질문 표시");
+                                    }, 1500); // 1.5초 지연
+                                }, 100); // 초기 지연 0.1초
+                            }
+                        };
+                        
+                        // 다음 프레임에서 UI 업데이트 실행
+                        requestAnimationFrame(updateUI);
+                        
+                        // 립싱크 관리
+                        if (avatarController) {
+                            if (avatarController.lipSyncTimer) {
+                                clearTimeout(avatarController.lipSyncTimer);
+                            }
+                            avatarController.lipSyncTimer = setTimeout(() => {
+                                console.log("[LIPSYNC] 자연스러운 립싱크 종료");
+                                avatarController.stopLipSync();
+                            }, 1000); // 1초 후 종료
+                        }
+                    } else if (data.type === 'error') {
+                        console.error(`[SERVER ERROR] ${data.error?.message || '알 수 없는 오류'}`);
+                        updateStatus(`서버 오류: ${data.error?.message}`, true);
+                    }
+                } catch (error) {
+                    console.error("[ERROR] Failed to parse WebSocket message:", error);
+                }
+            };
+
+            ws.onclose = (event) => {
+                console.log(`[INFO] Main WebSocket connection closed. Code: ${event.code}`);
+                if (isRecording) {
+                    updateStatus("웹소켓 연결이 예기치 않게 종료되었습니다. 녹화를 중단합니다.", true);
+                    stopRecording();
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error("[ERROR] Main WebSocket error:", error);
+                updateStatus("메인 웹소켓 연결에 오류가 발생했습니다.", true);
+            };
+        }
+
+        async function startSession() {
+            if (avatarController) return;
+            updateStatus("면접 시스템 초기화 중...");
+
+            try {
+                // 1. 오디오 플레이어 초기화
+                audioPlayer = new AudioPlayer();
+                await audioPlayer.init(24000);
+
+                // 2. 아바타 컨트롤러 초기화 (AudioContext 전달)
+                avatarController = new AvatarController();
+                await avatarController.init(audioPlayer);
+                
+                // 3. 창 크기 변경 이벤트 리스너
+                window.addEventListener('resize', () => {
+                    if(avatarController) avatarController.resize();
+                });
+                
+                // 4. 메인 웹소켓 첫 연결
+                connectMainWebsocket();
+
+            } catch (error) {
+                console.error("[ERROR] Failed to start session:", error);
+                updateStatus("세션 시작 중 오류 발생.", true);
+            }
+        }
+
+        async function startRecording() {
+            // 1. 메인 웹소켓 연결 확인
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                updateStatus("메인 소켓이 연결되지 않았습니다. 잠시 후 다시 시도하세요.", true);
+                return;
+            }
+            
+            // 2. 면접 시작 신호를 서버에 즉시 전송
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({
+                    type: "interview_start_trigger",
+                    timestamp: Date.now()
+                }));
+                console.log("[INTERVIEW] 면접 시작 신호 전송됨");
+            }
+            
+            // 3. 비디오 소켓 연결
+            connectVideoSocket();
+
+            try {
+                // 3. 미디어 장치 접근 권한 확인
+                const permissions = await navigator.permissions.query({ name: 'camera' });
+                if (permissions.state === 'denied') {
+                    throw new Error('카메라 접근이 거부되었습니다.');
+                }
+
+                // 4. 미디어 장치 접근
+                videoStream = await navigator.mediaDevices.getUserMedia({
+                    video: VIDEO_CONFIG,
+                    audio: true 
+                });
+                videoPreview.srcObject = videoStream;
+                updateStatus("카메라 및 마이크 접근 성공. 녹화를 시작합니다.");
+                
+                // 오디오 컨텍스트 활성화
+                const mainContext = audioPlayer.audioContext;
+                if (mainContext.state === 'suspended') {
+                    await mainContext.resume();
+                }
+
+                // --- Web Audio API 로직 (단일 Context 사용) ---
+
+                // 4. 오디오 믹싱: 사용자와 AI 음성을 하나의 트랙으로 합침
+                recorderDestination = mainContext.createMediaStreamDestination();
+
+                // 사용자 음성 소스 추가
+                if (videoStream.getAudioTracks().length > 0) {
+                    userMicSource = mainContext.createMediaStreamSource(new MediaStream([videoStream.getAudioTracks()[0]]));
+                    userMicSource.connect(recorderDestination);
+                }
+
+                // AI 음성 소스 추가
+                const aiAudioTrack = audioPlayer.getAiAudioTrack();
+                if (aiAudioTrack) {
+                    aiAudioSource = mainContext.createMediaStreamSource(new MediaStream([aiAudioTrack]));
+                    aiAudioSource.connect(recorderDestination);
+                }
+                
+                // 5. 최종 녹화 스트림 구성: 사용자 영상 + 믹스된 오디오
+                const mixedAudioTrack = recorderDestination.stream.getAudioTracks()[0];
+                const userVideoTrack = videoStream.getVideoTracks()[0];
+                const finalStreamForRecorder = new MediaStream([userVideoTrack, mixedAudioTrack]);
+
+
+                // 6. 실시간 음성 처리 시작 (AI에게는 원본 사용자 목소리만 보냄)
+                const audioStreamForAI = new MediaStream([videoStream.getAudioTracks()[0]]);
+                micProcessorSource = mainContext.createMediaStreamSource(audioStreamForAI);
+                
+                try {
+                    // worklet은 한 번만 등록되면 재사용 가능
+                    if (!window.audioProcessorLoaded) {
+                        const cacheBuster = new Date().getTime();
+                        const workletURL = `/static/audio-processor-worklet.js?v=${cacheBuster}`;
+                        await mainContext.audioWorklet.addModule(workletURL);
+                        window.audioProcessorLoaded = true;
+                    }
+                } catch(e) {
+                    console.error("Failed to add audio processor worklet module", e);
+                    updateStatus("오디오 처리 모듈 로딩에 실패했습니다.", true);
+                    return;
+                }
+
+                audioProcessorNode = new AudioWorkletNode(mainContext, 'audio-processor-worklet');
+                micProcessorSource.connect(audioProcessorNode);
+                audioProcessorNode.port.onmessage = (event) => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        if (event.data.type === 'speech_start') {
+                            // 음성 인식 시작 시 타이머 시작
+                            startAnswerTimer();
+                        } else if (event.data.type === 'speech_end') {
+                            // 음성 인식 종료 시 타이머 정지
+                            stopAnswerTimer();
+                        } else {
+                            ws.send(event.data.buffer); // pcm_s16le bytes
+                        }
+                    }
+                };
+
+
+                // 7. 비디오 녹화 설정
+                mediaRecorder = new MediaRecorder(finalStreamForRecorder, MEDIA_RECORDER_OPTIONS);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        if (videoWs && videoWs.readyState === WebSocket.OPEN) {
+                            videoWs.send(event.data);
+                            totalBytesSent += event.data.size;
+                            updateRecordingStats();
+                        }
+                    }
+                };
+
+                mediaRecorder.onstart = () => {
+                    recordingStartTime = Date.now();
+                    recordingInterval = setInterval(updateRecordingStats, 1000);
+                    isRecording = true;
+                    toggleAudioBtn.classList.add('active');
+                    buttonText.textContent = '면접 종료';
+                    buttonIcon.textContent = '⏹️';
+                    recordingStatusDiv.style.display = 'flex';
+                };
+
+                mediaRecorder.onstop = async () => {
+                    console.log("[INFO] Recording stopped. Cleaning up session...");
+                    clearInterval(recordingInterval);
+                    isRecording = false;
+
+                    // UI 초기화
+                    toggleAudioBtn.classList.remove('active');
+                    buttonText.textContent = '면접 시작';
+                    buttonIcon.textContent = '▶';
+                    recordingStatusDiv.style.display = 'none';
+                    
+                    // 타이머 초기화
+                    stopAnswerTimer();
+
+                    // 미디어 스트림 해제 (가장 먼저)
+                    if (videoStream) {
+                        videoStream.getTracks().forEach(track => track.stop());
+                        videoStream = null;
+                        videoPreview.srcObject = null;
+                    }
+
+                    // Web Audio 노드 연결 모두 해제 (핵심 정리 로직)
+                    if (userMicSource) userMicSource.disconnect();
+                    if (aiAudioSource) aiAudioSource.disconnect();
+                    if (micProcessorSource) micProcessorSource.disconnect();
+                    if (audioProcessorNode) audioProcessorNode.disconnect();
+                    if (recorderDestination) {
+                        recorderDestination.stream.getTracks().forEach(t => t.stop());
+                    }
+
+                    // 서버에 세션 종료 알림
+                    if (currentSessionId) {
+                        try {
+                           const response = await fetch(`/end_session/${currentSessionId}`, { method: 'POST' });
+                           const result = await response.json();
+                           updateStatus(`면접이 종료되었습니다. ${result.message}`);
+                           console.log("[INFO] Session ended on server:", result);
+                        } catch (error) {
+                           console.error("[ERROR] Failed to end session:", error);
+                           updateStatus("세션 종료 API 호출 중 오류가 발생했습니다.", true);
+                        }
+                    }
+                    
+                    // 웹소켓 연결 종료
+                    if (ws && ws.readyState !== WebSocket.CLOSED) {
+                        ws.close();
+                    }
+                    if (videoWs && videoWs.readyState !== WebSocket.CLOSED) {
+                        videoWs.close();
+                    }
+                    
+                    // 다음 세션을 위한 상태 초기화
+                    ws = null;
+                    videoWs = null;
+                    mediaRecorder = null;
+                    currentSessionId = null;
+                    totalBytesSent = 0;
+                    // 노드 참조 초기화
+                    userMicSource = null;
+                    aiAudioSource = null;
+                    recorderDestination = null;
+                    micProcessorSource = null;
+                    audioProcessorNode = null;
+
+                    // 다음 면접을 위해 자동으로 재연결
+                    console.log("[INFO] Re-initializing for the next session.");
+                    updateStatus("새로운 면접을 위해 연결을 준비합니다...");
+                    connectMainWebsocket();
+                };
+
+                mediaRecorder.start(CHUNK_INTERVAL); // 2초마다 청크 생성
+
+            } catch (error) {
+                console.error("[ERROR] Media devices error:", error);
+                updateStatus("카메라/마이크에 접근할 수 없습니다. 권한을 확인해주세요.", true);
+            }
+        }
+
+        function stopRecording() {
+            console.log('[INFO] 면접 종료 시작...');
+            
+            if (audioPlayer) {
+                audioPlayer.stop(); // AudioContext suspend
+            }
+            
+            // 웹소켓 연결 안전하게 종료
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                console.log('[INFO] 메인 웹소켓 연결 종료 중...');
+                ws.close(1000, 'Interview ended by user'); // 정상 종료 코드
+            }
+            
+            // onstop에서 모든 정리가 일어나므로 여기서는 recorder.stop()만 호출
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            
+            console.log('[INFO] ✅ 면접 종료 완료');
+        }
+
+        function updateRecordingStats() {
+            const now = Date.now();
+            const duration = Math.floor((now - recordingStartTime) / 1000);
+            const minutes = Math.floor(duration / 60);
+            const seconds = duration % 60;
+            recordingTimeDiv.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+            fileSizeDiv.textContent = (totalBytesSent / 1024 / 1024).toFixed(2) + ' MB';
+            
+            if (duration > 0) {
+                const bitsPerSecond = (totalBytesSent * 8) / duration;
+                const mbps = (bitsPerSecond / 1024 / 1024).toFixed(2);
+                bitrateDiv.textContent = `${mbps} Mbps`;
+            } else {
+                bitrateDiv.textContent = '0 Mbps';
+            }
+        }
+
+        function connectVideoSocket() {
+            if (videoWs || !currentSessionId) {
+                return;
+            }
+            videoWs = new WebSocket(videoSocketUrl);
+
+            videoWs.onopen = () => {
+                console.log("[INFO] Video WebSocket connection established.");
+                // 연결되면 세션 ID 전송
+                videoWs.send(JSON.stringify({ session_id: currentSessionId }));
+            };
+
+            videoWs.onclose = () => {
+                console.log("[INFO] Video WebSocket connection closed.");
+            };
+
+            videoWs.onerror = (error) => {
+                console.error("[ERROR] Video WebSocket error:", error);
+                updateStatus("비디오 웹소켓 연결에 오류가 발생했습니다.", true);
+            };
+        }
+
+        // 애니메이션 루프 추가
+        // function animate() {
+        //     requestAnimationFrame(animate);
+        //     if (avatarController) {
+        //         const delta = 0.016; // 프레임 시간 (60fps 기준)
+        //         if (avatarController.animationMixer) {
+        //             avatarController.animationMixer.update(delta);
+        //         }
+
+        //         avatarController.updateMouthShape();
+
+        //         const time = Date.now() * 0.0005;
+
+        //         // 몸통 움직임 (항상)
+        //         if (avatarController.spineBone) {
+        //             avatarController.spineBone.rotation.y = Math.sin(time * 0.5) * 0.05;
+        //         }
+                
+        //         // 말할 때 머리 움직임 추가
+        //         if (avatarController.isAnimating && avatarController.headBone) {
+        //             // 좌우로 미세하게 흔들림
+        //             avatarController.headBone.rotation.y = Math.sin(time) * 0.08;
+        //             // 위아래로 미세하게 끄덕임
+        //             avatarController.headBone.rotation.x = Math.sin(time * 0.7) * 0.04;
+        //         }
+        //     }
+        // }
+
+        // 이벤트 리스너
+        toggleAudioBtn.addEventListener('click', () => {
+            if (!isRecording) {
+                startRecording();
+            } else {
+                stopRecording();
+            }
+        });
+        
+        // 타이머 관련 함수들
+        function startAnswerTimer(startedAt = null, limitSec = null) {
+            console.log('[TIMER] startAnswerTimer called with:', { startedAt, limitSec });
+            const timerElement = document.getElementById('answer-timer');
+            
+            // 기본값 설정
+            answerTimeLimit = limitSec || 90;
+            
+            // 시작 시간 설정 - 서버에서 보낸 시간을 정확히 파싱
+            if (startedAt) {
+                if (typeof startedAt === 'string') {
+                    // ISO 문자열을 정확히 파싱
+                    answerStartTime = new Date(startedAt).getTime();
+                } else if (typeof startedAt === 'number') {
+                    answerStartTime = startedAt;
+                } else if (startedAt instanceof Date) {
+                    answerStartTime = startedAt.getTime();
+                }
+            } else {
+                answerStartTime = Date.now();
+            }
+            
+            console.log('[TIMER] Timer start time:', new Date(answerStartTime).toISOString());
+            console.log('[TIMER] Timer limit:', answerTimeLimit, 'seconds');
+            
+            timerElement.style.display = 'block';
+            timerElement.className = ''; // 클래스 초기화
+            console.log("[TIMER] Timer element display set to 'block' and class reset");
+
+            if (answerTimer) {
+                clearInterval(answerTimer);
+            }
+
+            answerTimer = setInterval(() => {
+                const now = Date.now();
+                const elapsed = Math.floor((now - answerStartTime) / 1000);
+                const remaining = answerTimeLimit - elapsed;
+
+                const minutes = Math.floor(Math.max(remaining, 0) / 60);
+                const seconds = Math.max(remaining, 0) % 60;
+                timerElement.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+                // 디버깅 로그 (3분 가까이 될 때만)
+                if (remaining <= 10 || (remaining % 30 === 0 && remaining <= 90)) {
+                    console.log('[TIMER] Remaining time:', remaining, 'seconds');
+                }
+
+                if (remaining <= 0) {
+                    console.log('[TIMER] Time limit reached (90 seconds)');
+                    clearInterval(answerTimer);
+                    answerTimer = null;
+                    timerElement.className = 'danger';
+                } else if (remaining <= 10) {
+                    timerElement.className = 'danger';
+                } else if (remaining <= 30) {
+                    timerElement.className = 'warning';
+                } else {
+                    timerElement.className = '';
+                }
+            }, 1000);
+        }
+
+        function stopAnswerTimer() {
+            if (answerTimer) {
+                clearInterval(answerTimer);
+                answerTimer = null;
+            }
+            const timerElement = document.getElementById('answer-timer');
+            timerElement.style.display = 'none';
+            answerStartTime = null;
+        }
+
+        function resetAnswerTimer() {
+            stopAnswerTimer();
+            startAnswerTimer();
+        }
+
+        // 함수들을 window 객체에 바인딩
+        window.startSession = startSession;
+        window.startRecording = startRecording;
+        window.stopRecording = stopRecording;
+        window.updateRecordingStats = updateRecordingStats;
+        window.connectVideoSocket = connectVideoSocket;
+        window.updateStatus = updateStatus;
+        window.startAnswerTimer = startAnswerTimer;
+        window.stopAnswerTimer = stopAnswerTimer;
+        window.resetAnswerTimer = resetAnswerTimer;
+
+        // 페이지 로드 시 세션 자동 시작
+        window.addEventListener('load', () => {
+            startSession();
+            // animate() 호출은 AvatarController.init() 내부에서 처리되므로 여기서 제거
+        });
+
+    </script>
+</body>
+</html>
